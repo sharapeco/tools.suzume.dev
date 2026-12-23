@@ -1,5 +1,5 @@
 /**
- * @typedef {{ id: string, name: string, fn: (text: string, option: string) => string, options: { [id: string]: string }, default: string }} FormatRule
+ * @typedef {{ id: string, group: string, name: string, fn: (text: string, option: string) => string, options: { [id: string]: string }, default: string }} FormatRule
  */
 
 import {
@@ -11,10 +11,28 @@ import {
 } from "$lib/text/zenkaku";
 import { formatEuropeanPunctuation } from "$lib/text-formatting/europeanPunctuation";
 
-/** @type {FormatRule[]} */
+/** 表示用のグループ（表示順） */
+export const formatRuleGroups = [
+	{ id: "normalize", name: "文字の正規化" },
+	{ id: "space", name: "スペース" },
+	{ id: "width", name: "全角半角形" },
+	{ id: "typesetting", name: "組版ルール" },
+];
+
+/** 和文約物スペースで調整するスペース（タブ・改行は対象外） */
+const SP = "[ \\u00A0\\u2000-\\u200A\\u202F\\u205F\\u3000]";
+
+/** 和文約物の後にスペースを入れない文字（閉じ括弧・約物） */
+const NO_SPACE_BEFORE = "」』）］｝〉》】〕〗〙〛”’、。，．：；！？…‥)]}";
+
+/**
+ * 実行順は配列の順。表示は group ごとにまとめる
+ * @type {FormatRule[]}
+ */
 export const formatRules = [
 	{
 		id: "normalize-nfc",
+		group: "normalize",
 		name: "結合文字",
 		options: {
 			keep: "そのまま",
@@ -31,6 +49,7 @@ export const formatRules = [
 	},
 	{
 		id: "halfwidth-katakana",
+		group: "width",
 		name: "半角カタカナ",
 		options: {
 			keep: "そのまま",
@@ -47,6 +66,7 @@ export const formatRules = [
 	},
 	{
 		id: "vertical-forms",
+		group: "normalize",
 		name: "縦組用約物",
 		options: {
 			keep: "そのまま",
@@ -63,6 +83,7 @@ export const formatRules = [
 	},
 	{
 		id: "control-characters",
+		group: "normalize",
 		name: "制御文字",
 		options: {
 			keep: "そのまま",
@@ -83,6 +104,7 @@ export const formatRules = [
 	},
 	{
 		id: "private-use-area",
+		group: "normalize",
 		name: "私用領域",
 		options: {
 			keep: "そのまま",
@@ -102,6 +124,7 @@ export const formatRules = [
 	},
 	{
 		id: "kangxi-radical",
+		group: "normalize",
 		name: "康煕部首",
 		options: {
 			keep: "そのまま",
@@ -120,6 +143,7 @@ export const formatRules = [
 	},
 	{
 		id: "trim-leading-spaces",
+		group: "space",
 		name: "行頭のスペース",
 		options: {
 			keep: "そのまま",
@@ -149,6 +173,7 @@ export const formatRules = [
 	},
 	{
 		id: "trim-trailing-spaces",
+		group: "space",
 		name: "行末のスペース",
 		options: {
 			keep: "そのまま",
@@ -165,6 +190,7 @@ export const formatRules = [
 	},
 	{
 		id: "parentheses",
+		group: "width",
 		name: "括弧 （）［］｛｝",
 		options: {
 			keep: "そのまま",
@@ -217,6 +243,7 @@ export const formatRules = [
 	},
 	{
 		id: "latin",
+		group: "width",
 		name: "ラテン文字",
 		options: {
 			keep: "そのまま",
@@ -244,6 +271,7 @@ export const formatRules = [
 	},
 	{
 		id: "figure",
+		group: "width",
 		name: "数字",
 		options: {
 			keep: "そのまま",
@@ -271,6 +299,7 @@ export const formatRules = [
 	},
 	{
 		id: "text-spacing",
+		group: "typesetting",
 		name: "和欧間スペース",
 		options: {
 			keep: "そのまま",
@@ -302,7 +331,57 @@ export const formatRules = [
 		},
 	},
 	{
+		id: "japanese-punctuation-spacing",
+		group: "typesetting",
+		name: "和文句読点後スペース",
+		options: {
+			keep: "そのまま",
+			remove: "スペースを削除",
+			insert: "スペースを入れる",
+		},
+		default: "keep",
+		fn(text, option) {
+			switch (option) {
+				case "remove":
+					return text.replace(
+						new RegExp(`([、。，．：；])${SP}+(?=\\S)`, "gu"),
+						"$1",
+					);
+				case "insert":
+					return text.replace(
+						new RegExp(`([、。，．：；])(${SP}*)(?=(\\S))`, "gu"),
+						(match, punct, _spaces, next) =>
+							NO_SPACE_BEFORE.includes(next) ? match : `${punct} `,
+					);
+			}
+			return text;
+		},
+	},
+	{
+		id: "exclamation-question-spacing",
+		group: "typesetting",
+		name: "！？後スペース",
+		options: {
+			keep: "そのまま",
+			halfwidth: "半角スペース",
+			fullwidth: "全角スペース",
+		},
+		default: "keep",
+		fn(text, option) {
+			const sp = { halfwidth: " ", fullwidth: "\u3000" }[option];
+			if (sp != null) {
+				// スペースのない ！？ は文中に置かれることがあるので挿入はしない
+				return text.replace(
+					new RegExp(`([！？]+)${SP}+(?=\\S)`, "gu"),
+					(_, marks) => `${marks}${sp}`,
+				);
+			}
+			return text;
+		},
+	},
+	{
 		id: "european-punctuation",
+		group: "typesetting",
 		name: "欧文組版",
 		options: {
 			keep: "整形なし",
