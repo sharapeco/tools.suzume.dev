@@ -85,6 +85,7 @@ function format() {
 			{#if mode === "edit"}
 				<TextFormattingEditor
 					bind:input={input}
+					punctuationStyle={options["european-punctuation"]}
 				/>
 			{:else}
 				<TextFormattingCopy {input} />

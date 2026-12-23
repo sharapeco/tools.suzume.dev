@@ -9,6 +9,7 @@ import {
 	stripVerticalForms,
 	toFullwidthForm,
 } from "$lib/text/zenkaku";
+import { formatEuropeanPunctuation } from "$lib/text-formatting/europeanPunctuation";
 
 /** @type {FormatRule[]} */
 export const formatRules = [
@@ -298,6 +299,26 @@ export const formatRules = [
 					);
 			}
 			return text;
+		},
+	},
+	{
+		id: "european-punctuation",
+		name: "欧文組版",
+		options: {
+			keep: "整形なし",
+			english: "英語式",
+			french: "フランス語式",
+			frenchClassic: "フランス語古式",
+			german: "ドイツ語式",
+		},
+		default: "keep",
+		fn(text, option) {
+			return formatEuropeanPunctuation(
+				text,
+				/** @type {import("./europeanPunctuation").PunctuationStyle} */ (
+					option
+				),
+			);
 		},
 	},
 ];

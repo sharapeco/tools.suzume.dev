@@ -26,4 +26,12 @@ describe("lintText", () => {
 	])("%s を検出する", async (ruleId, text) => {
 		expect(await ruleIds(text)).toContain(ruleId);
 	});
+
+	it("欧文組版の設定があるときだけ判定できない ’ を警告する", async () => {
+		const text = "‘the students’ books’ and more";
+		expect(await ruleIds(text)).not.toContain("ambiguous-quote");
+		const messages = await lintText(text, { punctuationStyle: "english" });
+		const message = messages.find((m) => m.ruleId === "ambiguous-quote");
+		expect(message?.severity).toBe(1);
+	});
 });
