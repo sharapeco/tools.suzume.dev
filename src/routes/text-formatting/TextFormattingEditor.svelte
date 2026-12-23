@@ -1,7 +1,7 @@
 <script>
 import { history } from "@codemirror/commands";
 import { highlightSelectionMatches } from "@codemirror/search";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import {
 	drawSelection,
 	dropCursor,
@@ -12,22 +12,37 @@ import {
 import CodeMirror from "svelte-codemirror-editor";
 import tabIcon from "$assets/tab.svg";
 import { focusOnToolSelect } from "$utils/focusOnToolSelect";
-import { textLinter } from "./linter";
+import { punctuationStyleFacet, textLinter } from "./linter";
 import { plainTextKeymap } from "./plainTextKeymap";
 import { specialCharsHighlighter } from "./specialCharsHighlighter";
 
 /**
  * @typedef {Object} Props
  * @property {string} input
+ * @property {string} [punctuationStyle] 欧文組版の設定。引用符の警告に使う
  */
 
 /** @type {Props} */
-let { input = $bindable() } = $props();
+let { input = $bindable(), punctuationStyle = "keep" } = $props();
 
 /** @type {import("@codemirror/view").EditorView | null} */
 let view = $state(null);
 
 focusOnToolSelect(() => view);
+
+const punctuationStyleCompartment = new Compartment();
+
+$effect(() => {
+	view?.dispatch({
+		effects: punctuationStyleCompartment.reconfigure(
+			punctuationStyleFacet.of(
+				/** @type {import("$lib/text-formatting/europeanPunctuation").PunctuationStyle} */ (
+					punctuationStyle
+				),
+			),
+		),
+	});
+});
 
 const extensions = [
 	lineNumbers(),
@@ -40,6 +55,7 @@ const extensions = [
 	highlightSelectionMatches(),
 	plainTextKeymap,
 	specialCharsHighlighter,
+	punctuationStyleCompartment.of([]),
 	textLinter,
 ];
 </script>
